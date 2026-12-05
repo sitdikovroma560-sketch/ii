@@ -39,7 +39,7 @@ jobs:
           python -m pip install --upgrade huggingface_hub
           mkdir -p app/src/main/assets
           hf download tensorblock/Qwen_Qwen3-0.6B-GGUF Qwen3-0.6B-Q4_K_M.gguf \
-            --local-dir app/src/main/assets \
+            --local-dir app/src/main/assets
           test -s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
           size=$(stat -c%s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf)
           echo "Downloaded Qwen3 GGUF: $size bytes"
