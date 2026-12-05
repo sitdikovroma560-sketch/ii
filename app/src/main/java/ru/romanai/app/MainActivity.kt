@@ -41,26 +41,25 @@ fun RomanAiApp() {
     var modelReady by remember { mutableStateOf(false) }
     var modelLoading by remember { mutableStateOf(false) }
     var generating by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
     var status by remember { mutableStateOf("Модель ещё не загружена") }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        if (ModelManager.hasModel(context)) {
-            modelLoading = true
-            status = "Загружаю локальную модель…"
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    native.nativeLoad(ModelManager.modelFile(context).absolutePath, 1536, 4)
-                }
-                modelReady = result == 0
-                status = if (modelReady) "Готова · офлайн" else "Не удалось загрузить модель (код $result)"
-            } catch (e: Exception) {
-                error = e.message ?: "Неизвестная ошибка"
-                status = "Ошибка загрузки модели"
-            } finally {
-                modelLoading = false
+        modelLoading = true
+        status = "Подготавливаю встроенную модель…"
+        try {
+            val file = withContext(Dispatchers.IO) { ModelManager.ensureModel(context) }
+            status = "Запускаю локальную модель…"
+            val result = withContext(Dispatchers.IO) {
+                native.nativeLoad(file.absolutePath, 1024, 3)
             }
+            modelReady = result == 0
+            status = if (modelReady) "Готова · офлайн" else "Не удалось загрузить модель (код $result)"
+        } catch (e: Exception) {
+            error = e.message ?: "Неизвестная ошибка"
+            status = "Ошибка запуска модели"
+        } finally {
+            modelLoading = false
         }
     }
 
@@ -154,43 +153,10 @@ fun RomanAiApp() {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Локальная модель Qwen3 · 0.6B", style = MaterialTheme.typography.titleMedium)
                             Text("Файл около 484 МБ. После загрузки ответы будут генерироваться прямо на телефоне, без интернета.")
+                            Text("Модель уже встроена в приложение. Первый запуск подготовит её во внутреннем хранилище телефона.")
                             if (modelLoading) {
-                                LinearProgressIndicator(
-                                    progress = { if (downloadProgress > 0f) downloadProgress else 0.15f },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 Text(status)
-                            } else {
-                                Button(
-                                    onClick = {
-                                        modelLoading = true
-                                        error = null
-                                        status = "Загружаю модель…"
-                                        scope.launch {
-                                            try {
-                                                val file = withContext(Dispatchers.IO) {
-                                                    ModelManager.download(context) { done, total ->
-                                                        if (total > 0) {
-                                                            downloadProgress = done.toFloat() / total.toFloat()
-                                                        }
-                                                    }
-                                                }
-                                                status = "Подготавливаю модель…"
-                                                val result = withContext(Dispatchers.IO) {
-                                                    native.nativeLoad(file.absolutePath, 1536, 4)
-                                                }
-                                                modelReady = result == 0
-                                                status = if (modelReady) "Готова · офлайн" else "Ошибка загрузки модели (код $result)"
-                                            } catch (e: Exception) {
-                                                error = e.message ?: "Неизвестная ошибка"
-                                                status = "Не удалось загрузить модель"
-                                            } finally {
-                                                modelLoading = false
-                                            }
-                                        }
-                                    },
-                                    enabled = !modelLoading
-                                ) { Text("Скачать модель") }
                             }
                             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
