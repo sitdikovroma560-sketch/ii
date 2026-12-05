@@ -34,16 +34,16 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Скачать модель Qwen3 из проверенного источника
+      - name: Скачать компактную модель Qwen2.5 0.5B из Hugging Face
         run: |
           mkdir -p app/src/main/assets
           curl --fail --location --retry 3 --retry-delay 2 \
-            "https://huggingface.co/QuantFactory/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B.Q4_K_M.gguf" \
-            --output app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" \
+            --output app/src/main/assets/qwen2.5-0.5b-instruct-q4_k_m.gguf
           test -s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
           size=$(stat -c%s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf)
           echo "Downloaded Qwen3 GGUF: $size bytes"
-          test "$size" -gt 400000000
+          test "$size" -gt 300000000
 
       - name: Собрать APK со встроенной моделью
         run: gradle --no-daemon assembleDebug
@@ -54,7 +54,7 @@ jobs:
       - name: Сохранить APK
         uses: actions/upload-artifact@v4
         with:
-          name: Roman-AI-with-built-in-Qwen3
+          name: Roman-AI-with-built-in-Qwen2.5-0.5B
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
