@@ -13,6 +13,8 @@ static llama_context *g_context = nullptr;
 static llama_sampler *g_sampler = nullptr;
 static const llama_vocab *g_vocab = nullptr;
 static bool g_backend_ready = false;
+static int g_context_size = 1024;
+static int g_thread_count = 3;
 
 static void clear_generation() {
     if (g_sampler) {
@@ -34,6 +36,8 @@ Java_ru_romanai_app_NativeLlama_nativeLoad(
         llama_backend_init();
         g_backend_ready = true;
     }
+    g_context_size = std::max(512, std::min((int) contextSize, 2048));
+    g_thread_count = std::max(2, std::min((int) threads, 4));
     if (g_model) {
         llama_model_free(g_model);
         g_model = nullptr;
@@ -64,11 +68,11 @@ Java_ru_romanai_app_NativeLlama_nativeBegin(
     env->ReleaseStringUTFChars(jPrompt, raw);
 
     llama_context_params params = llama_context_default_params();
-    params.n_ctx = 1536;
+    params.n_ctx = g_context_size;
     params.n_batch = 128;
-    params.n_ubatch = 128;
+    params.n_ubatch = 64;
     const int available = (int) sysconf(_SC_NPROCESSORS_ONLN);
-    const int threadCount = std::max(2, std::min(4, std::min((int) available, 4)));
+    const int threadCount = std::max(2, std::min(g_thread_count, std::max(2, available)));
     params.n_threads = threadCount;
     params.n_threads_batch = threadCount;
     g_context = llama_init_from_model(g_model, params);
