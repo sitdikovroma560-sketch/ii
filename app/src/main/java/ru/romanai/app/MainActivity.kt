@@ -151,8 +151,8 @@ fun RomanAiApp() {
                 if (!modelReady) {
                     Card(Modifier.fillMaxWidth().padding(12.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Локальная модель Qwen3 · 0.6B", style = MaterialTheme.typography.titleMedium)
-                            Text("Файл около 484 МБ. После загрузки ответы будут генерироваться прямо на телефоне, без интернета.")
+                            Text("Локальная модель Qwen2.5 · 0.5B", style = MaterialTheme.typography.titleMedium)
+                            Text("Файл около 400 МБ. После загрузки ответы будут генерироваться прямо на телефоне, без интернета.")
                             Text("Модель уже встроена в приложение. Первый запуск подготовит её во внутреннем хранилище телефона.")
                             if (modelLoading) {
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -225,7 +225,7 @@ private fun buildPrompt(history: List<ChatMessage>, question: String): String {
         if (message.user) "Пользователь: ${message.text}" else "Roman AI: ${message.text}"
     }
     val conversation = if (transcript.isBlank()) "" else "\nПредыдущая переписка:\n$transcript"
-    return "<|im_start|>system\n$system /no_think<|im_end|>\n" +
+    return "<|im_start|>system\n$system<|im_end|>\n" +
         conversation + "\n<|im_start|>user\n$question<|im_end|>\n" +
-        "<|im_start|>assistant\n/no_think\n"
+        "<|im_start|>assistant\n"
 }
