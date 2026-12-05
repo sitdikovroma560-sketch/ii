@@ -1,148 +1,54 @@
-#include <jni.h>
-#include <android/log.h>
-#include <algorithm>
-#include <string>
-#include <vector>
-#include <unistd.h>
-#include "llama.h"
-
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "RomanAI", __VA_ARGS__)
-
-static llama_model *g_model = nullptr;
-static llama_context *g_context = nullptr;
-static llama_sampler *g_sampler = nullptr;
-static const llama_vocab *g_vocab = nullptr;
-static bool g_backend_ready = false;
-
-static void clear_generation() {
-    if (g_sampler) {
-        llama_sampler_free(g_sampler);
-        g_sampler = nullptr;
-    }
-    if (g_context) {
-        llama_free(g_context);
-        g_context = nullptr;
-    }
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
-extern "C"
-JNIEXPORT jint JNICALL
-Java_ru_romanai_app_NativeLlama_nativeLoad(
-        JNIEnv *env, jobject, jstring modelPath, jint contextSize, jint threads) {
-    const char *path = env->GetStringUTFChars(modelPath, nullptr);
-    if (!g_backend_ready) {
-        llama_backend_init();
-        g_backend_ready = true;
-    }
-    if (g_model) {
-        llama_model_free(g_model);
-        g_model = nullptr;
-    }
-    llama_model_params modelParams = llama_model_default_params();
-    modelParams.n_gpu_layers = 0;
-    modelParams.use_mmap = true;
-    g_model = llama_model_load_from_file(path, modelParams);
-    env->ReleaseStringUTFChars(modelPath, path);
+android {
+    namespace = "ru.romanai.app"
+    compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
-    if (!g_model) {
-        LOGE("Не удалось открыть GGUF-модель");
-        return 1;
+    defaultConfig {
+        applicationId = "ru.romanai.app"
+        minSdk = 23
+        targetSdk = 28
+        versionCode = 3
+        versionName = "0.3.0"
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                cppFlags += listOf("-std=c++17", "-O3")
+                arguments += listOf("-DANDROID_STL=c++_shared")
+            }
+        }
     }
-    g_vocab = llama_model_get_vocab(g_model);
-    return g_vocab ? 0 : 2;
+
+    buildFeatures { compose = true }
+
+    androidResources {
+        noCompress += "gguf"
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
 }
 
-extern "C"
-JNIEXPORT jint JNICALL
-Java_ru_romanai_app_NativeLlama_nativeBegin(
-        JNIEnv *env, jobject, jstring jPrompt) {
-    if (!g_model || !g_vocab) return 1;
-    clear_generation();
-
-    const char *raw = env->GetStringUTFChars(jPrompt, nullptr);
-    std::string prompt(raw);
-    env->ReleaseStringUTFChars(jPrompt, raw);
-
-    llama_context_params params = llama_context_default_params();
-    params.n_ctx = 1536;
-    params.n_batch = 128;
-    params.n_ubatch = 128;
-    const int available = (int) sysconf(_SC_NPROCESSORS_ONLN);
-    const int threadCount = std::max(2, std::min(4, std::min((int) available, 4)));
-    params.n_threads = threadCount;
-    params.n_threads_batch = threadCount;
-    g_context = llama_init_from_model(g_model, params);
-    if (!g_context) return 2;
-
-    std::vector<llama_token> tokens(prompt.size() + 128);
-    int32_t count = llama_tokenize(
-        g_vocab, prompt.c_str(), (int32_t) prompt.size(),
-        tokens.data(), (int32_t) tokens.size(), true, true
-    );
-    if (count < 0) {
-        tokens.resize((size_t) -count);
-        count = llama_tokenize(
-            g_vocab, prompt.c_str(), (int32_t) prompt.size(),
-            tokens.data(), (int32_t) tokens.size(), true, true
-        );
-    }
-    if (count <= 0 || count > (int32_t) tokens.size()) {
-        clear_generation();
-        return 3;
-    }
-    tokens.resize((size_t) count);
-
-    llama_batch batch = llama_batch_get_one(tokens.data(), (int32_t) tokens.size());
-    if (llama_decode(g_context, batch) != 0) {
-        clear_generation();
-        return 4;
-    }
-    g_sampler = llama_sampler_init_greedy();
-    return g_sampler ? 0 : 5;
-}
-
-extern "C"
-JNIEXPORT jstring JNICALL
-Java_ru_romanai_app_NativeLlama_nativeNext(JNIEnv *env, jobject) {
-    if (!g_context || !g_sampler || !g_vocab) return nullptr;
-
-    const llama_token token = llama_sampler_sample(g_sampler, g_context, -1);
-    if (llama_vocab_is_eog(g_vocab, token)) return nullptr;
-
-    std::vector<char> piece(256);
-    int32_t length = llama_token_to_piece(
-        g_vocab, token, piece.data(), (int32_t) piece.size(), 0, true
-    );
-    if (length < 0) {
-        piece.resize((size_t) -length);
-        length = llama_token_to_piece(
-            g_vocab, token, piece.data(), (int32_t) piece.size(), 0, true
-        );
-    }
-    if (length <= 0) return nullptr;
-
-    llama_token nextToken = token;
-    llama_batch batch = llama_batch_get_one(&nextToken, 1);
-    if (llama_decode(g_context, batch) != 0) {
-        LOGE("Ошибка декодирования следующего токена");
-        return nullptr;
-    }
-    return env->NewStringUTF(std::string(piece.data(), (size_t) length).c_str());
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_ru_romanai_app_NativeLlama_nativeEnd(JNIEnv *, jobject) {
-    clear_generation();
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_ru_romanai_app_NativeLlama_nativeUnload(JNIEnv *, jobject) {
-    clear_generation();
-    if (g_model) {
-        llama_model_free(g_model);
-        g_model = nullptr;
-        g_vocab = nullptr;
-    }
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    debugImplementation("androidx.compose.ui:ui-tooling")
 }
