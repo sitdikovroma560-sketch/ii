@@ -4,8 +4,9 @@ import android.content.Context
 import java.io.File
 
 object ModelManager {
+    // Имя встроенного файла совпадает с именем, которое скачивает GitHub Actions.
     const val MODEL_NAME = "Qwen3-0.6B-Q4_K_M.gguf"
-    private const val MIN_MODEL_SIZE = 100_000_000L
+    private const val MIN_MODEL_SIZE = 400_000_000L
 
     fun modelFile(context: Context): File {
         val folder = File(context.filesDir, "models")
@@ -16,17 +17,21 @@ object ModelManager {
     fun ensureModel(context: Context): File {
         val target = modelFile(context)
         if (target.exists() && target.length() > MIN_MODEL_SIZE) return target
+
         val temp = File(target.parentFile, "$MODEL_NAME.part")
-        temp.delete()
+        if (temp.exists()) temp.delete()
+
         context.assets.open(MODEL_NAME).use { input ->
             temp.outputStream().buffered(1024 * 1024).use { output ->
                 input.copyTo(output, 1024 * 1024)
             }
         }
+
         if (temp.length() < MIN_MODEL_SIZE) {
             temp.delete()
-            throw IllegalStateException("Встроенный файл модели повреждён или неполный.")
+            throw IllegalStateException("Встроенная модель Qwen3 неполная или повреждена.")
         }
+
         if (target.exists()) target.delete()
         if (!temp.renameTo(target)) {
             temp.copyTo(target, overwrite = true)
