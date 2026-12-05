@@ -5,8 +5,8 @@ import java.io.File
 
 object ModelManager {
     // Имя встроенного файла совпадает с именем, которое скачивает GitHub Actions.
-    const val MODEL_NAME = "Qwen3-0.6B-Q4_K_M.gguf"
-    private const val MIN_MODEL_SIZE = 400_000_000L
+    const val MODEL_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+    private const val MIN_MODEL_SIZE = 300_000_000L
 
     fun modelFile(context: Context): File {
         val folder = File(context.filesDir, "models")
@@ -29,7 +29,7 @@ object ModelManager {
 
         if (temp.length() < MIN_MODEL_SIZE) {
             temp.delete()
-            throw IllegalStateException("Встроенная модель Qwen3 неполная или повреждена.")
+            throw IllegalStateException("Встроенная модель Qwen2.5 неполная или повреждена.")
         }
 
         if (target.exists()) target.delete()
