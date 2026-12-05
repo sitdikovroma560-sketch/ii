@@ -109,7 +109,7 @@ fun RomanAiApp() {
                                         generating = true
                                         scope.launch {
                                             try {
-                                                val prompt = buildPrompt(messages.dropLast(1).takeLast(8), question)
+                                                val prompt = buildPrompt(messages.dropLast(2).takeLast(8), question)
                                                 val started = withContext(Dispatchers.IO) {
                                                     native.nativeBegin(prompt)
                                                 }
