@@ -34,12 +34,12 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Скачать проверенную модель Qwen3
+      - name: Скачать модель Qwen3 из проверенного источника
         run: |
-          python -m pip install --upgrade huggingface_hub
           mkdir -p app/src/main/assets
-          hf download tensorblock/Qwen_Qwen3-0.6B-GGUF Qwen3-0.6B-Q4_K_M.gguf \
-            --local-dir app/src/main/assets
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://huggingface.co/QuantFactory/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B.Q4_K_M.gguf" \
+            --output app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
           test -s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
           size=$(stat -c%s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf)
           echo "Downloaded Qwen3 GGUF: $size bytes"
