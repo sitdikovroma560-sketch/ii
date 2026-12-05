@@ -19,16 +19,20 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Установить Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Установить NDK и CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Установить Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Собрать APK
+      - name: Собрать APK с локальным движком
         run: gradle --no-daemon assembleDebug
       - name: Сохранить APK
         uses: actions/upload-artifact@v4
         with:
-          name: Roman-AI-debug-apk
+          name: Roman-AI-local-model-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
