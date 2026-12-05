@@ -29,12 +29,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Собрать APK с локальным движком
+      - name: Встроить локальную модель Qwen3
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL --retry 5 --retry-delay 3 \
+            "https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf" \
+            -o app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
+          size=$(stat -c%s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf)
+          echo "Model size: $size bytes"
+          test "$size" -gt 400000000
+      - name: Собрать APK со встроенной моделью
         run: gradle --no-daemon assembleDebug
+      - name: Проверить размер APK
+        run: ls -lh app/build/outputs/apk/debug/app-debug.apk
       - name: Сохранить APK
         uses: actions/upload-artifact@v4
         with:
-          name: Roman-AI-local-model-debug
+          name: Roman-AI-with-built-in-Qwen3
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
