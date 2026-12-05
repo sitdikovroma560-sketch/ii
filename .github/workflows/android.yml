@@ -14,34 +14,44 @@ jobs:
     steps:
       - name: Получить исходный код
         uses: actions/checkout@v4
+
       - name: Установить Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Подготовить Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: ''
+
       - name: Установить NDK и CMake
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Установить Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Встроить локальную модель Qwen3
+
+      - name: Скачать проверенную модель Qwen3
         run: |
+          python -m pip install --upgrade huggingface_hub
           mkdir -p app/src/main/assets
-          curl -fL --retry 5 --retry-delay 3 \
-            "https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf" \
-            -o app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
+          hf download tensorblock/Qwen_Qwen3-0.6B-GGUF Qwen3-0.6B-Q4_K_M.gguf \
+            --local-dir app/src/main/assets \
+            --local-dir-use-symlinks False
+          test -s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf
           size=$(stat -c%s app/src/main/assets/Qwen3-0.6B-Q4_K_M.gguf)
-          echo "Model size: $size bytes"
+          echo "Downloaded Qwen3 GGUF: $size bytes"
           test "$size" -gt 400000000
+
       - name: Собрать APK со встроенной моделью
         run: gradle --no-daemon assembleDebug
+
       - name: Проверить размер APK
         run: ls -lh app/build/outputs/apk/debug/app-debug.apk
+
       - name: Сохранить APK
         uses: actions/upload-artifact@v4
         with:
